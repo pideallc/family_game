@@ -1,0 +1,163 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Family Quest — Voice-First</title>
+<style>
+  html, body { margin:0; padding:0; font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; background:#fffdf7; color:#222; }
+  header { padding: 18px 20px; background:#00a389; color: white; }
+  h1 { font-size: 20px; margin: 0; }
+  main { padding: 16px; max-width: 900px; margin: 0 auto; }
+  .controls { display:flex; gap:10px; flex-wrap:wrap; margin: 16px 0; }
+  button { font-size: 18px; padding: 14px 18px; border:0; border-radius: 12px; cursor:pointer; box-shadow: 0 2px 4px rgba(0,0,0,.08); }
+  button.primary { background:#00a389; color:#fff; }
+  button.ghost { background:#fff; border:1px solid #d4e7e2; color:#1b5b50; }
+  .panel { background:#ffffff; border:1px solid #eee; border-radius: 12px; padding: 16px; margin-top: 12px; }
+  .big { font-size: 26px; }
+  .doneBtn { font-size: 32px; padding: 28px 24px; border-radius: 18px; background:#ffe28a; }
+  .small { font-size: 12px; color:#666; }
+</style>
+</head>
+<body>
+  <header>
+    <h1>Family Quest — Voice-First <span style="font-size:12px; background:#14ccb1; padding:3px 8px; border-radius:999px; margin-left:8px;">Screen-light</span></h1>
+  </header>
+  <main>
+    <div class="controls">
+      <button class="primary" id="startBtn">Start Mission</button>
+      <button class="ghost" id="nextBtn">🔊 Speak Next</button>
+      <button class="ghost" id="doneBtn" title="Mark the current mission as done">✅ DONE</button>
+      <button class="ghost" id="shortBtn">Short & Quiet</button>
+      <button class="ghost" id="adventureBtn">Long & Adventurous</button>
+      <button class="ghost" id="resetBtn">Reset Day</button>
+      <button class="ghost" id="bellBtn">🔔 Start Bell (Hammy)</button>
+    </div>
+
+    <div class="panel">
+      <div class="big" id="current">Press Start to begin.</div>
+      <div class="small">Voice tip: if nothing plays, tap any button once and try again (browser policy).</div>
+    </div>
+
+    <div class="panel">
+      <div><b>Progress:</b> <span id="progress">0/0</span></div>
+      <div id="list"></div>
+    </div>
+  </main>
+
+<script>
+const SHORT_MISSIONS = [
+  "Put 5 toys in the bin.",
+  "Match 2 pairs of shoes and place them on the mat.",
+  "Carry napkins and cups to the table.",
+  "Return 3 books to the shelf.",
+  "Water 1 plant together.",
+  "Brush teeth for 2 minutes."
+];
+const ADVENTURE_MISSIONS = [
+  "Space crew: secure the living room by returning 10 space objects (toys) to their base.",
+  "Jungle team: match the shoes by color and line them up to cross the river.",
+  "Pirate galley: set the table for snack—napkins, cups, and a cheerful 'aye!'",
+  "Library guardians: shelve 5 books in order of size.",
+  "Garden sprites: water 2 plants and whisper 'grow well!'",
+  "Sparkle quest: brush teeth with the 120-count sparkle timer."
+];
+
+let mode = "short";
+let missions = [];
+let idx = 0;
+let done = [];
+
+function initDay() {
+  missions = (mode === "short") ? SHORT_MISSIONS.slice(0,4) : ADVENTURE_MISSIONS.slice(0,4);
+  const saved = JSON.parse(localStorage.getItem("fq_voice") || "{}");
+  const today = new Date().toDateString();
+  if (saved.date === today && Array.isArray(saved.done) && Array.isArray(saved.missions)) {
+    missions = saved.missions;
+    done = saved.done;
+  } else {
+    done = Array(missions.length).fill(false);
+  }
+  idx = done.findIndex(v => v === false);
+  if (idx === -1) idx = 0;
+  render();
+  save();
+}
+
+function save() {
+  localStorage.setItem("fq_voice", JSON.stringify({
+    date: new Date().toDateString(),
+    missions, done
+  }));
+}
+
+function speak(text) {
+  if (!('speechSynthesis' in window)) return alert("Speech not supported.");
+  const u = new SpeechSynthesisUtterance(text);
+  window.speechSynthesis.speak(u);
+}
+
+function chime() {
+  // WebAudio beep
+  const ctx = new (window.AudioContext || window.webkitAudioContext)();
+  const o = ctx.createOscillator();
+  const g = ctx.createGain();
+  o.connect(g); g.connect(ctx.destination);
+  o.type = "sine";
+  o.frequency.value = 880;
+  o.start();
+  g.gain.exponentialRampToValueAtTime(0.00001, ctx.currentTime + 0.5);
+  setTimeout(() => { o.stop(); ctx.close(); }, 600);
+}
+
+function render() {
+  document.getElementById("progress").textContent = done.filter(Boolean).length + "/" + missions.length;
+  const list = document.getElementById("list");
+  list.innerHTML = "";
+  missions.forEach((m, i) => {
+    const div = document.createElement("div");
+    div.textContent = (done[i] ? "✅ " : "⬜ ") + m;
+    list.appendChild(div);
+  });
+  const cur = document.getElementById("current");
+  const nextIdx = done.findIndex(v => v === false);
+  cur.textContent = (nextIdx === -1) ? "All missions complete! Family hug & cheer!" : missions[nextIdx];
+}
+
+document.getElementById("startBtn").addEventListener("click", () => {
+  chime();
+  const nextIdx = done.findIndex(v => v === false);
+  const msg = (nextIdx === -1) ? "All missions complete. Open the present!" : "Mission time! " + missions[nextIdx];
+  speak(msg);
+});
+document.getElementById("nextBtn").addEventListener("click", () => {
+  const nextIdx = done.findIndex(v => v === false);
+  const msg = (nextIdx === -1) ? "All missions complete. Open the present!" : "Next mission: " + missions[nextIdx];
+  speak(msg);
+});
+document.getElementById("doneBtn").addEventListener("click", () => {
+  const nextIdx = done.findIndex(v => v === false);
+  if (nextIdx !== -1) {
+    done[nextIdx] = true;
+    speak("Great job!");
+    render();
+    save();
+  } else {
+    speak("All missions complete. Family cheer!");
+  }
+});
+document.getElementById("shortBtn").addEventListener("click", () => { mode = "short"; initDay(); speak("Short and quiet mode."); });
+document.getElementById("adventureBtn").addEventListener("click", () => { mode = "adventure"; initDay(); speak("Long and adventurous mode."); });
+document.getElementById("resetBtn").addEventListener("click", () => {
+  if (confirm("Reset today's progress?")) {
+    initDay();
+    speak("Reset complete.");
+  }
+});
+document.getElementById("bellBtn").addEventListener("click", () => chime());
+
+initDay();
+</script>
+</body>
+</html>

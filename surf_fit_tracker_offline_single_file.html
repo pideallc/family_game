@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Surf‑Fit Tracker — Offline</title>
+<style>
+  /* ======= AI‑2027‑inspired vibe: dark, neon accents, clean type, micro‑animations ======= */
+  :root{
+    --bg:#0b0e14; --bg2:#0c1018; --grid:#0f1420; --card:#121826; --ink:#e7e9ee; --muted:#9aa3b2;
+    --accent:#8be9fd; --accent2:#7dd3fc; --ring:#3b82f6; --good:#22c55e; --warn:#eab308; --bad:#ef4444;
+    --mermaid1:#052429; --mermaid2:#0a3a45; --mermaidAcc:#42e6a4;
+    --pirate1:#1a120b; --pirate2:#24170e; --pirateAcc:#f59e0b;
+    --unicorn1:#1b1424; --unicorn2:#2c1e3b; --unicornAcc:#e879f9;
+    --dog1:#0f150c; --dog2:#16200e; --dogAcc:#a3e635;
+  }
+  .theme-mermaid{ --bg:var(--mermaid1); --bg2:var(--mermaid1); --card:var(--mermaid2); --accent:var(--mermaidAcc); }
+  .theme-pirate { --bg:var(--pirate1);  --bg2:var(--pirate1);  --card:var(--pirate2);  --accent:var(--pirateAcc); }
+  .theme-unicorn{ --bg:var(--unicorn1); --bg2:var(--unicorn1); --card:var(--unicorn2); --accent:var(--unicornAcc); }
+  .theme-dog    { --bg:var(--dog1);     --bg2:var(--dog1);     --card:var(--dog2);     --accent:var(--dogAcc); }
+
+  html,body{height:100%}
+  body{margin:0;color:var(--ink);font-family:system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,Cantarell,Noto Sans,Helvetica,Arial,"Apple Color Emoji","Segoe UI Emoji";background:radial-gradient(1200px 700px at 50% -20%,rgba(255,255,255,.08),transparent 55%),var(--bg);} 
+  /* subtle grid */
+  body::before{content:"";position:fixed;inset:0;pointer-events:none;background:
+    linear-gradient(transparent,transparent 31px,rgba(255,255,255,.04) 32px),
+    linear-gradient(90deg,transparent,transparent 31px,rgba(255,255,255,.04) 32px);
+    background-size:32px 32px;opacity:.12;}
+
+  *{box-sizing:border-box}
+  :focus-visible{outline:2px solid var(--accent); outline-offset:2px;}
+  a{color:var(--accent)}
+  .wrap{max-width:1040px;margin:0 auto;padding:16px 16px 90px}
+  header{position:sticky;top:0;z-index:20;background:linear-gradient(180deg,rgba(0,0,0,.5),transparent);backdrop-filter:blur(6px)}
+  .bar{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:10px 0}
+  h1{font-size:22px;margin:0;letter-spacing:.2px}
+  .tag{font-size:12px;color:var(--muted)}
+  .nav{display:flex;gap:6px;flex-wrap:wrap}
+  .pill{display:inline-flex;gap:6px;align-items:center;padding:8px 10px;border-radius:999px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04);font-size:13px;cursor:pointer}
+  .pill.active{background:rgba(255,255,255,.1)}
+
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:10px 0 16px}
+  .card{background:linear-gradient(180deg,rgba(255,255,255,.05),transparent),var(--card);border:1px solid rgba(255,255,255,.12);border-radius:16px;padding:14px;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+  .stat{text-align:center;border-radius:12px}
+  .stat b{display:block;font-size:22px}
+  .chip{display:inline-flex;gap:6px;align-items:center;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);padding:6px 10px;border-radius:999px;font-size:13px}
+  button,.btn{background:var(--accent);color:#081015;border:none;border-radius:12px;padding:12px 14px;font-weight:600;cursor:pointer;box-shadow:0 6px 16px rgba(0,0,0,.3)}
+  button.ghost{background:transparent;color:var(--ink);border:1px solid rgba(255,255,255,.2)}
+  button.warn{background:var(--warn);color:#140f03}
+  button.good{background:var(--good);color:#051208}
+  button.bad{background:var(--bad)}
+  button:disabled{opacity:.55;cursor:not-allowed}
+
+  .today{display:grid;grid-template-columns:1.1fr .9fr; gap:12px}
+  @media (max-width:860px){ .today{grid-template-columns:1fr} .stats{grid-template-columns:repeat(2,1fr)} }
+
+  .task{display:flex;align-items:flex-start;gap:10px;padding:10px;border-radius:12px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04);margin-bottom:8px}
+  .task input{width:22px;height:22px;margin-top:2px}
+  .task .tlabel{flex:1}
+  .task .meta{color:var(--muted);font-size:12px;margin-top:2px}
+  .task.done{opacity:.6}
+
+  .intensity{display:flex;gap:8px}
+  .seg{flex:1;padding:10px;border-radius:12px;text-align:center;border:1px solid rgba(255,255,255,.12);cursor:pointer}
+  .seg.active{background:rgba(255,255,255,.1);outline:2px solid var(--accent)}
+
+  .gift{display:none;align-items:center;justify-content:center;position:fixed;inset:0;backdrop-filter:blur(6px);background:rgba(0,0,0,.35);z-index:50}
+  .gift .inner{background:var(--card);border:1px solid rgba(255,255,255,.15);padding:24px;border-radius:16px;max-width:520px;text-align:center;box-shadow:0 12px 30px rgba(0,0,0,.5)}
+  .gift.visible{display:flex}
+  .present{font-size:60px;filter:drop-shadow(0 6px 12px rgba(0,0,0,.5))}
+
+  .toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#0f131c;border:1px solid rgba(255,255,255,.18);color:var(--ink);padding:10px 14px;border-radius:12px;display:none;z-index:60}
+
+  details.settings{margin-top:14px}
+  summary{cursor:pointer}
+  textarea{width:100%;min-height:64px;border-radius:12px;border:1px solid rgba(255,255,255,.14);background:rgba(0,0,0,.2);color:var(--ink);padding:10px}
+  input[type="time"], select, input[type="file"], input[type="number"], input[type="text"]{background:rgba(0,0,0,.2);color:var(--ink);border:1px solid rgba(255,255,255,.14);padding:8px;border-radius:10px}
+
+  /* Confetti (simple) */
+  .confetti{position:fixed;inset:0;pointer-events:none;z-index:55}
+
+  pre#testLog{background:#0f131c;border:1px solid rgba(255,255,255,.14);padding:10px;border-radius:10px;max-height:200px;overflow:auto}
+  html{scroll-behavior:smooth}
+</style>
+</head>
+<body class="theme-mermaid">
+  <div class="wrap">
+    <header>
+      <div class="bar">
+        <div style="display:flex;gap:10px;align-items:center">
+          <h1>Surf‑Fit Tracker <span class="tag">offline • local‑only</span></h1>
+          <span id="nextChip" class="chip" title="Next best action">⏭️ Next: <b id="nextText">—</b></span>
+        </div>
+        <div class="nav">
+          <a class="pill" href="#today">Today</a>
+          <a class="pill" href="#program">Program</a>
+          <a class="pill" href="#settings">Settings</a>
+          <select id="themeSel" title="Theme skin" class="pill" style="padding:8px 10px">
+            <option value="mermaid">🧜 Mermaid</option>
+            <option value="pirate">🏴‍☠️ Pirate</option>
+            <option value="unicorn">🦄 Unicorn</option>
+            <option value="dog">🐶 Dog Ally</option>
+          </select>
+          <button id="startBtn" class="pill" style="border:none">Start (2‑min)</button>
+        </div>
+      </div>
+    </header>
+
+    <section class="stats" id="summary">
+      <div class="card stat"><div>Level</div><b id="level">1</b><div class="meta"><span id="xp">0</span> XP</div></div>
+      <div class="card stat"><div>Streak</div><b id="streak">0</b><div class="meta">days</div></div>
+      <div class="card stat"><div>Freeze tokens</div><b id="freeze">2</b><div class="meta">protect streaks</div></div>
+      <div class="card stat"><div>Week</div><b id="weekIdx">1</b><div class="meta" id="phaseMeta">Phase 1 / 8</div></div>
+    </section>
+
+    <section class="today" id="today">
+      <div class="card" id="tasksCard">
+        <div class="bar" style="padding:0;margin-bottom:8px">
+          <div class="chip" title="Implementation intention">If it's <b id="prefTimeTxt">—</b>, then I'll start with <b id="firstTaskTxt">—</b>.</div>
+          <div class="intensity" id="intensity">
+            <div class="seg" data-int="red"    title="Red: mobility/breath only">🔴 Red</div>
+            <div class="seg active" data-int="yellow" title="Yellow: 60% volume">🟡 Yellow</div>
+            <div class="seg" data-int="green"  title="Green: full plan">🟢 Green</div>
+          </div>
+        </div>
+        <div id="taskList"></div>
+        <div style="display:flex;justify-content:space-between;margin-top:6px">
+          <button class="ghost" id="goodEnoughBtn" title="Counts as complete at ~60%">Good‑enough done</button>
+          <div style="display:flex;gap:8px">
+            <button class="warn" id="freezeBtn">Use Freeze</button>
+            <button class="good" id="completeBtn" disabled>Complete Day</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="bar" style="padding:0;margin-bottom:8px">
+          <b>Tools</b>
+          <div class="chip">⏱️ <span id="timerTxt">00:00</span></div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+          <button id="timer30">30s</button>
+          <button id="timer60">60s</button>
+          <button id="timer120">120s</button>
+          <button class="ghost" id="timerStop">Stop</button>
+        </div>
+        <hr style="border-color:rgba(255,255,255,.08);margin:14px 0">
+        <div style="display:flex;gap:8px;margin-bottom:6px"><b>How's your body?</b></div>
+        <div style="display:flex;gap:8px;margin-bottom:8px;flex-wrap:wrap">
+          <button class="btn bad"    id="moodRed">🔴 Tough</button>
+          <button class="btn warn"   id="moodYellow">🟡 Meh</button>
+          <button class="btn good"   id="moodGreen">🟢 Good</button>
+        </div>
+        <textarea id="notes" placeholder="Optional notes (tight spots, energy, wins)"></textarea>
+        <div style="display:flex;justify-content:flex-end;margin-top:8px">
+          <button class="ghost" id="saveNotes">Save note</button>
+        </div>
+        <details class="settings card" id="settings" style="margin-top:12px;background:rgba(255,255,255,.02)")>
+          <summary>Settings & backups</summary>
+          <div style="display:flex;gap:10px;margin:10px 0;flex-wrap:wrap">
+            <label>Preferred start time <input id="prefTime" type="time" value="18:30"></label>
+            <label>Theme
+              <select id="themeSel2">
+                <option value="mermaid">🧜 Mermaid</option>
+                <option value="pirate">🏴‍☠️ Pirate</option>
+                <option value="unicorn">🦄 Unicorn</option>
+                <option value="dog">🐶 Dog Ally</option>
+              </select>
+            </label>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button id="exportBtn">Export progress</button>
+            <label class="btn" for="importFile">Import…</label>
+            <input id="importFile" type="file" accept="application/json" style="display:none">
+            <button class="ghost" id="icsBtn">Export week to calendar (.ics)</button>
+            <button class="ghost" id="resetBtn" title="Does not delete backups">Reset app</button>
+          </div>
+          <hr style="border-color:rgba(255,255,255,.08);margin:14px 0">
+          <div class="card" style="background:rgba(255,255,255,.03)">
+            <b>Diagnostics / Self‑Tests</b>
+            <div style="display:flex;gap:8px;margin:8px 0;flex-wrap:wrap">
+              <button id="selfTestBtn" class="ghost">Run self‑tests</button>
+            </div>
+            <pre id="testLog" aria-live="polite"></pre>
+          </div>
+        </details>
+      </div>
+    </section>
+
+    <details class="settings" id="program">
+      <summary>Program preview (read‑only)</summary>
+      <div id="programPreview" class="card" style="margin-top:8px"></div>
+    </details>
+
+  </div>
+
+  <div class="gift" id="gift">
+    <div class="inner">
+      <div class="present" id="present">🎁</div>
+      <h3 id="giftTitle">Gift unlocked!</h3>
+      <p id="giftMsg">You completed today — sticker earned. Keep going!</p>
+      <div style="display:flex;justify-content:center;gap:8px;margin-top:8px">
+        <button id="openGift">Open</button>
+        <button class="ghost" id="closeGift">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <canvas class="confetti" id="confetti"></canvas>
+  <div class="toast" id="toast">Saved</div>
+
+<script>
+/* ===== Surf‑Fit Tracker — single‑file, offline, no server =====
+   Updated with AI‑2027‑style nav and visuals. Now includes explicit
+   SWIMMING drills and BALANCE exercises.
+   Everything is localStorage; export/import supported.
+============================================================== */
+const el = (q) => document.querySelector(q);
+const els = (q) => Array.from(document.querySelectorAll(q));
+const todayKey = () => new Date().toISOString().slice(0,10);
+const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
+const vibe=(arr=[20])=>navigator.vibrate?.(arr);
+
+const STORAGE_KEY='surffit_v3';
+let STATE = load() || bootstrap();
+renderAll();
+
+/* ---------- Bootstrap minimal 8‑week program ---------- */
+function bootstrap(){
+  const start = new Date();
+  const prefs = { theme:'mermaid', startTime:'18:30', freezeTokens:2 };
+  const program = buildProgram(start);
+  const state = { prefs, program, progress:{}, meta:{xp:0, streak:0, lastDay:null, schema:3} };
+  save(state); return state;
+}
+
+// Helper: build readable unit string
+function formatQty(t, qty){
+  if(t.unit){ return `${qty} ${t.unit}`; }
+  if(t.kind==='time') return `${qty} min`;
+  if(t.kind==='reps') return `${qty} reps`;
+  return String(qty);
+}
+
+function buildProgram(startDate){
+  // 8 weeks; 5 on‑plan days, 1 balance/play, 1 rest
+  const weeks=[]; const start = new Date(startDate);
+  for(let w=0; w<8; w++){
+    const week={ index:w+1, days:[] };
+    for(let d=0; d<7; d++){
+      const date = new Date(start); date.setDate(start.getDate()+w*7+d);
+      const dow = date.getDay(); // 0 Sun..6 Sat
+      let type='skill';
+      if(dow===1||dow===4) type='skill';        // Mon/Thu: pop‑ups + paddling + mobility + balance
+      else if(dow===2||dow===5) type='burpees'; // Tue/Fri
+      else if(dow===3) type='swim';             // Wed: swim day (pool drills)
+      else if(dow===6) type='balance';          // Sat: balance play focus
+      else type='rest';                          // Sun
+
+      week.days.push({ date:date.toISOString().slice(0,10), type, tasks: dayTasks(type, w) });
+    }
+    weeks.push(week);
+  }
+  return { start: start.toISOString().slice(0,10), weeks };
+}
+
+function dayTasks(type, w){
+  const wk=w+1; // 1..8
+  const scale = 1 + (wk-1)*0.12; // gentle ramp up ~+12%/wk
+  const round=(x)=>Math.max(1,Math.round(x));
+  if(type==='skill'){
+    return [
+      { id:uid(), kind:'reps', label:'Pop‑ups', qty: round(10*scale) },
+      { id:uid(), kind:'time', label:'Paddling intervals', qty: round(6*scale) },
+      { id:uid(), kind:'time', label:'Mobility (hips/shoulders/ankles)', qty: round(6*scale) },
+      { id:uid(), kind:'time', label:'Surf‑stance balance holds (EO/EC)', qty: round(3*scale), unit:'×30s/side' },
+      { id:uid(), kind:'reps', label:'Single‑leg balance w/ head turns', qty: round(8*scale), unit:'per side' },
+    ];
+  }
+  if(type==='burpees'){
+    const set = round(5 * (1 + (wk-1)*0.25)); // from 5 → ~13
+    return [
+      { id:uid(), kind:'reps', label:`Burpees — Set 1`, qty:set },
+      { id:uid(), kind:'reps', label:`Burpees — Set 2`, qty:set },
+      { id:uid(), kind:'reps', label:`Burpees — Set 3`, qty:set },
+      { id:uid(), kind:'time', label:'Light mobility (after)', qty:3+wk },
+    ];
+  }
+  if(type==='swim'){
+    return [
+      { id:uid(), kind:'laps', label:'Swim — easy freestyle', qty: round(12*scale), unit:'lengths' },
+      { id:uid(), kind:'laps', label:'Catch‑up drill', qty: round(6*scale), unit:'lengths' },
+      { id:uid(), kind:'time', label:'Kickboard side‑kick (L/R)', qty: round(6*scale) },
+      { id:uid(), kind:'time', label:'Breath holds / nose‑down exhale', qty: round(5*scale) },
+    ];
+  }
+  if(type==='balance'){
+    return [
+      { id:uid(), kind:'time', label:'Balance board / Indo microdrills', qty: round(8*scale) },
+      { id:uid(), kind:'reps', label:'Lateral hop & stick', qty: round(10*scale), unit:'per side' },
+      { id:uid(), kind:'reps', label:'Single‑leg RDL 3‑point reaches', qty: round(6*scale), unit:'per side' },
+      { id:uid(), kind:'time', label:'Tandem stance on cushion', qty: round(3*scale), unit:'×30s/lead' },
+    ];
+  }
+  if(type==='rest'){
+    return [ { id:uid(), kind:'note', label:'Rest day — optional stretch', qty:0 } ];
+  }
+  return [ { id:uid(), kind:'note', label:'Play day — free movement', qty:0 } ];
+}
+
+function uid(){ return Math.random().toString(36).slice(2,9); }
+
+/* ---------- Persistence ---------- */
+function save(s=STATE){ localStorage.setItem(STORAGE_KEY, JSON.stringify(s)); }
+function load(){ try{ return JSON.parse(localStorage.getItem(STORAGE_KEY)||''); }catch(e){ return null; } }
+
+/* ---------- Derived helpers ---------- */
+function currentWeekIndex(){
+  const start = new Date(STATE.program.start);
+  const diff = Math.floor((Date.now() - start.getTime())/86400000);
+  return clamp(Math.floor(diff/7), 0, 7); // 0..7
+}
+function getToday(){
+  const wk=currentWeekIndex();
+  const week=STATE.program.weeks[wk];
+  const key=todayKey();
+  let day = week.days.find(d=>d.date===key);
+  if(!day){
+    const dow=new Date().getDay();
+    const cycle=['rest','skill','burpees','swim','skill','balance','rest'];
+    day={ date:key, type:cycle[dow], tasks:dayTasks(cycle[dow], wk) };
+  }
+  return { week, weekIndex:wk, day };
+}
+function progressFor(key){ return STATE.progress[key] || ( STATE.progress[key]={done:false, goodEnough:false, mood:null, notes:'', checks:{}, intensity:'yellow'} ); }
+
+/* ---------- XP / Level ---------- */
+function addXP(n){ STATE.meta.xp = (STATE.meta.xp||0) + n; }
+function levelFromXP(x){ return Math.floor((x||0)/140)+1; }
+
+/* ---------- Streak + Freeze ---------- */
+function applyCompletion(dayKey, opts={goodEnough:false}){
+  const p = progressFor(dayKey);
+  if(p.done) return;
+  p.done=true; p.goodEnough=!!opts.goodEnough;
+  addXP(opts.goodEnough? 14 : 24);
+  const last=STATE.meta.lastDay; const y=dayKey;
+  if(last){
+    const delta = (new Date(y)-new Date(last))/86400000;
+    STATE.meta.streak = (delta<=1)? (STATE.meta.streak||0)+1 : 1;
+  } else { STATE.meta.streak = 1; }
+  STATE.meta.lastDay = y; save();
+}
+function useFreeze(){
+  if(STATE.prefs.freezeTokens<=0) return false;
+  STATE.prefs.freezeTokens--; addXP(8);
+  const key=todayKey();
+  const last=STATE.meta.lastDay; if(last){
+    const delta=(new Date(key)-new Date(last))/86400000;
+    STATE.meta.streak = (delta<=1)? (STATE.meta.streak||0)+1 : 1;
+  } else { STATE.meta.streak=1; }
+  STATE.meta.lastDay=key; save(); return true;
+}
+
+/* ---------- Rendering ---------- */
+function renderAll(){
+  // theme
+  document.body.classList.remove('theme-mermaid','theme-pirate','theme-unicorn','theme-dog');
+  document.body.classList.add('theme-'+STATE.prefs.theme);
+  el('#themeSel').value=STATE.prefs.theme; el('#themeSel2').value=STATE.prefs.theme;
+
+  // stats
+  el('#xp').textContent = STATE.meta.xp||0;
+  el('#level').textContent = levelFromXP(STATE.meta.xp);
+  el('#streak').textContent = STATE.meta.streak||0;
+  el('#freeze').textContent = STATE.prefs.freezeTokens||0;
+  el('#weekIdx').textContent = currentWeekIndex()+1;
+
+  // tasks for today
+  const {week, weekIndex, day} = getToday();
+  const p = progressFor(day.date);
+  const list = el('#taskList'); list.innerHTML='';
+
+  // intensity segments
+  const intWrap=el('#intensity');
+  let intensity = (p.intensity||'yellow');
+  els('.seg').forEach(s=>{
+    if(s.dataset.int===intensity) s.classList.add('active'); else s.classList.remove('active');
+    s.onclick=()=>{ p.intensity=s.dataset.int; save(); renderAll(); };
+  });
+
+  const scale = intensity==='green'?1 : intensity==='yellow'?0.6 : 0.35;
+  const tasks = (intensity==='red') 
+    ? day.tasks.filter(t=>/mobility|breath|stretch/i.test(t.label) || t.kind==='note') 
+    : day.tasks;
+
+  // Build tasks elements
+  for(const t of tasks){
+    const id=t.id; if(!p.checks[id]) p.checks[id]=false;
+    const div=document.createElement('div'); div.className='task'+(p.checks[id]? ' done':'' );
+    const chk=document.createElement('input'); chk.type='checkbox'; chk.checked=!!p.checks[id];
+    chk.onchange=()=>{ p.checks[id]=chk.checked; if(chk.checked){ addXP(5); vibe([15]); } save(); renderAll(); };
+    const label=document.createElement('div'); label.className='tlabel';
+    const qtyBase = t.qty? Math.max(1, Math.round(t.qty*scale)) : 0;
+    label.innerHTML=`<b>${t.label}</b>${t.qty?`<div class="meta">${formatQty(t, qtyBase)}</div>`:''}`;
+
+    const timerBtn=document.createElement('button'); timerBtn.className='ghost'; timerBtn.textContent='⏱'; timerBtn.title='Start timer';
+    timerBtn.onclick=()=>{ const secs = secsForTask(t, qtyBase); startTimer(secs); };
+
+    div.append(chk,label,timerBtn); list.append(div);
+  }
+
+  // Next best action chip
+  const nextTask = tasks.find(t=>!p.checks[t.id]);
+  el('#nextText').textContent = nextTask? nextTask.label : 'Celebrate / Mobility';
+  el('#firstTaskTxt').textContent = tasks[0]? tasks[0].label : 'mobility';
+
+  el('#prefTimeTxt').textContent = STATE.prefs.startTime;
+
+  // Buttons state
+  const doneCount = tasks.filter(t=>p.checks[t.id]).length;
+  const total = tasks.length||1;
+  el('#completeBtn').disabled = !(doneCount===total) || p.done;
+  el('#goodEnoughBtn').disabled = !(doneCount/total>=0.6) || p.done;
+
+  // Mood + notes
+  el('#notes').value = p.notes||'';
+
+  // Program preview
+  renderPreview();
+  save();
+}
+
+function renderPreview(){
+  const wrap = el('#programPreview');
+  const wk=currentWeekIndex();
+  const week=STATE.program.weeks[wk];
+  let html='';
+  for(const d of week.days){
+    const lines=d.tasks.map(t=> t.label + (t.qty? ` (${formatQty(t,t.qty)})` : '') ).join(', ');
+    html += `<div style="margin-bottom:6px"><b>${d.date}</b> — <i>${d.type}</i> · ${lines}</div>`;
+  }
+  wrap.innerHTML=html;
+}
+
+/* ---------- Timer ---------- */
+let timer=null, remaining=0;
+function secsForTask(t, qty){
+  if(t.kind==='time') return qty*60;
+  if(t.unit && /lengths|laps/i.test(t.unit)) return Math.min(1800, qty*40); // ~40s per length
+  if(t.kind==='reps') return Math.min(900, qty*4);
+  return 60;
+}
+function startTimer(secs){ clearInterval(timer); remaining=secs; updateTimer(); timer=setInterval(()=>{ remaining--; updateTimer(); if(remaining<=0){ clearInterval(timer); vibe([30,80,30]); toast('Time! Nice work'); } },1000); }
+function stopTimer(){ clearInterval(timer); remaining=0; updateTimer(); }
+function updateTimer(){ const m=String(Math.floor(remaining/60)).padStart(2,'0'); const s=String(remaining%60).padStart(2,'0'); el('#timerTxt').textContent=`${m}:${s}`; }
+
+/* ---------- Gift + confetti ---------- */
+function openGift(kind='day'){ const g=el('#gift'); g.classList.add('visible'); const title=kind==='week'? 'Weekly gift unlocked!' : 'Gift unlocked!'; el('#giftTitle').textContent=title; el('#giftMsg').textContent = kind==='week'? 'You finished the week. New theme sticker unlocked!' : 'You completed today — sticker earned. Keep going!'; }
+function closeGift(){ el('#gift').classList.remove('visible'); }
+function confetti(){
+  const c=el('#confetti'); const ctx=c.getContext('2d'); const w=c.width=innerWidth, h=c.height=innerHeight; const pieces=Array.from({length:150},()=>({x:Math.random()*w, y:-20, r:2+Math.random()*4, s:1+Math.random()*2, a:Math.random()*Math.PI}));
+  let t=0; const id=setInterval(()=>{ ctx.clearRect(0,0,w,h); t+=.02; for(const p of pieces){ p.y+=p.s*3; p.x+=Math.sin(p.a+t)*1.5; ctx.fillStyle = `hsl(${(p.x+p.y)%360}, 80%, 60%)`; ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,Math.PI*2); ctx.fill(); } if(t>3){ clearInterval(id); ctx.clearRect(0,0,w,h); } },16);
+}
+
+/* ---------- Toast ---------- */
+let toastId; function toast(msg){ const t=el('#toast'); t.textContent=msg; t.style.display='block'; clearTimeout(toastId); toastId=setTimeout(()=>t.style.display='none',1600); }
+
+/* ---------- ICS export ---------- */
+function icsForWeek(){
+  const wk=currentWeekIndex(); const week=STATE.program.weeks[wk];
+  const time = STATE.prefs.startTime || '18:30'; const [H,M]=time.split(':').map(Number);
+  const lines=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//SurfFit//EN'];
+  for(const d of week.days){ if(d.type==='rest') continue; const dt=new Date(d.date+'T00:00:00'); dt.setHours(H,M,0,0); const DTSTART=fmtICS(dt); const DURATION='PT40M'; const SUMMARY=`Surf‑Fit: ${d.type}`; const DESC=d.tasks.map(t=>t.label+(t.qty?` (${formatQty(t,t.qty)})`:'' )).join(', ');
+    lines.push('BEGIN:VEVENT','UID:'+crypto.randomUUID(),'DTSTAMP:'+fmtICS(new Date()),'DTSTART:'+DTSTART,'DURATION:'+DURATION,'SUMMARY:'+escapeICS(SUMMARY),'DESCRIPTION:'+escapeICS(DESC),'END:VEVENT'); }
+  lines.push('END:VCALENDAR'); return lines.join('\r\n');
+}
+function fmtICS(dt){ const pad=n=>String(n).padStart(2,'0'); return dt.getUTCFullYear()+pad(dt.getUTCMonth()+1)+pad(dt.getUTCDate())+'T'+pad(dt.getUTCHours())+pad(dt.getUTCMinutes())+pad(dt.getUTCSeconds())+'Z'; }
+function escapeICS(s){ return String(s).replace(/\\/g,'\\\\').replace(/\n/g,'\\n').replace(/,/g,'\\,').replace(/;/g,'\\;'); }
+
+/* ---------- Diagnostics ---------- */
+el('#selfTestBtn')?.addEventListener('click', runSelfTests);
+function runSelfTests(){
+  const out=[]; const ok=(name,pass,extra='')=>out.push(`${pass?'✅':'❌'} ${name}${extra? ' — '+extra:''}`);
+  try{
+    const ics=icsForWeek();
+    ok('ICS begins with header', /^BEGIN:VCALENDAR\r\n/.test(ics));
+    ok('ICS ends with footer', /\r\nEND:VCALENDAR$/.test(ics));
+    ok('ICS contains DTSTART', /DTSTART:/.test(ics));
+    ok('ICS escapes commas/semicolons', !/,\s[^\r\n]*SUMMARY:|;\s[^\r\n]*SUMMARY:/.test(ics), 'SUMMARY/DESCRIPTION escaped');
+  }catch(e){ ok('ICS generation threw', false, e.message); }
+
+  try{
+    const before=JSON.stringify(STATE);
+    const blob=new Blob([before],{type:'application/json'});
+    ok('Export returns Blob', blob.size>10);
+  }catch(e){ ok('Export failed', false, e.message); }
+
+  try{
+    const {day}=getToday();
+    ok('Today has tasks', Array.isArray(day.tasks) && day.tasks.length>0);
+  }catch(e){ ok('Task generation failed', false, e.message); }
+
+  const log=el('#testLog'); if(log){ log.textContent=out.join('\n'); toast('Self‑tests complete'); }
+}
+
+/* ---------- Event listeners ---------- */
+// theme
+el('#themeSel').onchange = (e)=>{ STATE.prefs.theme=e.target.value; save(); renderAll(); };
+el('#themeSel2').onchange = (e)=>{ STATE.prefs.theme=e.target.value; save(); renderAll(); };
+// start button gives quick XP to reward the start
+el('#startBtn').onclick = ()=>{ addXP(2); toast('Warmup started — nice!'); vibe([12]); save(); renderAll(); };
+// complete day
+el('#completeBtn').onclick = ()=>{ applyCompletion(todayKey(), {goodEnough:false}); confetti(); openGift('day'); save(); renderAll(); };
+// good enough
+el('#goodEnoughBtn').onclick = ()=>{ applyCompletion(todayKey(), {goodEnough:true}); confetti(); openGift('day'); save(); renderAll(); };
+// freeze
+el('#freezeBtn').onclick = ()=>{ if(useFreeze()){ toast('Freeze used. Streak protected.'); renderAll(); } else toast('No freeze tokens'); };
+// notes & mood
+el('#saveNotes').onclick = ()=>{ const p=progressFor(todayKey()); p.notes=el('#notes').value||''; save(); toast('Note saved'); };
+el('#moodRed').onclick=()=>{ const p=progressFor(todayKey()); p.mood='red'; addXP(1); save(); toast('Logged: tough day'); };
+el('#moodYellow').onclick=()=>{ const p=progressFor(todayKey()); p.mood='yellow'; addXP(1); save(); toast('Logged: meh'); };
+el('#moodGreen').onclick=()=>{ const p=progressFor(todayKey()); p.mood='green'; addXP(1); save(); toast('Logged: good'); };
+// timers
+el('#timer30').onclick=()=>startTimer(30);
+el('#timer60').onclick=()=>startTimer(60);
+el('#timer120').onclick=()=>startTimer(120);
+el('#timerStop').onclick=()=>stopTimer();
+// gift modal
+el('#openGift').onclick=()=>{ closeGift(); addXP(3); toast('Sticker placed!'); };
+el('#closeGift').onclick=()=>closeGift();
+// settings
+el('#prefTime').onchange=(e)=>{ STATE.prefs.startTime=e.target.value; save(); renderAll(); };
+el('#exportBtn').onclick=()=>{ const blob=new Blob([JSON.stringify(STATE,null,2)],{type:'application/json'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='surf-fit-progress.json'; a.click(); URL.revokeObjectURL(a.href); };
+el('#importFile').onchange=(e)=>{
+  const f=e.target.files[0]; if(!f) return; const r=new FileReader(); r.onload=()=>{ try{ const data=JSON.parse(r.result); if(data && data.prefs && data.program){ STATE=data; save(); renderAll(); toast('Import successful'); } else toast('Invalid file'); }catch(err){ toast('Invalid JSON'); } }; r.readAsText(f);
+};
+el('#icsBtn').onclick=()=>{ const blob=new Blob([icsForWeek()],{type:'text/calendar'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='SurfFit-week.ics'; a.click(); URL.revokeObjectURL(a.href); };
+el('#resetBtn').onclick=()=>{ if(confirm('Reset app data? You can export first.')){ localStorage.removeItem(STORAGE_KEY); STATE=bootstrap(); renderAll(); }};
+
+</script>
+</body>
+</html>

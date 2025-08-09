@@ -1,0 +1,245 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Family Quest — Hybrid-Light (QR + Voice)</title>
+<style>
+  html, body { margin:0; padding:0; font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; background:#f7f8fc; color:#111; }
+  header { padding: 16px 20px; background: #4b6fff; color: white; }
+  h1 { font-size: 20px; margin: 0; }
+  main { padding: 16px; max-width: 1000px; margin: 0 auto; }
+  .bar { display:flex; gap:8px; flex-wrap:wrap; margin: 12px 0 20px; }
+  button { font-size: 16px; padding: 12px 16px; border:0; border-radius: 10px; cursor: pointer; box-shadow: 0 2px 4px rgba(0,0,0,.08); }
+  button.primary { background:#4b6fff; color:#fff; }
+  button.ghost { background:#fff; color:#333; border:1px solid #d9dbe7; }
+  .tasks { display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+  .task { background:#fff; border:1px solid #e5e7f0; border-radius: 12px; padding: 14px; display:flex; gap:10px; align-items:center; }
+  .task input { transform: scale(1.5); }
+  .task .name { font-weight: 600; }
+  .present { display:none; margin-top: 16px; background:#fff; border:2px dashed #b197fc; border-radius: 14px; padding: 16px; text-align:center; }
+  .present .gift { font-size: 64px; cursor: pointer; }
+  .videoWrap { display:none; margin-top: 12px; }
+  video { width: 100%; max-height: 300px; background: #000; border-radius: 12px; }
+  .reward { display:none; background:#fff; border:1px solid #eee; padding: 16px; margin-top: 12px; border-radius: 12px; }
+  .small { font-size: 12px; color:#555; }
+  .footer { margin: 28px 0; color:#666; font-size: 13px; }
+  .pill { display:inline-block; background:#e9ecff; color:#2743ff; padding:4px 10px; border-radius:999px; font-size:12px; margin-left:8px; }
+</style>
+</head>
+<body>
+  <header>
+    <h1>Family Quest — Hybrid-Light <span class="pill">QR + Voice</span></h1>
+  </header>
+  <main>
+    <div class="bar">
+      <button class="primary" id="scanBtn">Scan QR</button>
+      <button class="ghost" id="stopScanBtn">Stop Scan</button>
+      <button class="ghost" id="speakBtn">🔊 Speak Next Mission</button>
+      <button class="ghost" id="resetBtn">Reset Day</button>
+    </div>
+    <div class="small">Tip: Use the printed <b>Task_QR_Sheet.pdf</b>. Each QR encodes FAMILYQUEST:TASK:&lt;NAME&gt;.</div>
+    <section class="tasks" id="tasks"></section>
+
+    <div class="videoWrap" id="videoWrap">
+      <video id="video" autoplay playsinline></video>
+      <div class="small">Scanning for QR codes... (If your browser doesn't support this, just tap checkboxes.)</div>
+    </div>
+
+    <div class="present" id="present">
+      <div>All missions complete! Tap to open your present:</div>
+      <div class="gift" id="gift">🎁</div>
+      <div class="small">Click the gift to reveal a random reward.</div>
+    </div>
+
+    <div class="reward" id="reward"></div>
+
+    <div class="footer">
+      Local & offline. Data lives in your browser only (localStorage). Works best in Chrome on a phone/tablet.<br/>
+      If speech doesn't play, it may be restricted until first tap; press any button and try again.
+    </div>
+  </main>
+
+<script>
+const DEFAULT_TASKS = [
+  "KITCHEN","LIVING_ROOM","BATHROOM","LAUNDRY","TOYS",
+  "BOOKS","BRUSH_TEETH","MAKE_BED"
+];
+
+const REWARDS = [
+  "📖 Story Unlock — read the next fairy/mermaid/pirate chapter tonight",
+  "🎶 Social Privilege — pick tonight's song",
+  "⭐ Sticker Book — add 1 sticker to your theme",
+  "🧩 Maker Piece — add 1 part to weekend build",
+  "🎭 Lead Tomorrow's Mission — be the captain",
+  "🌟 Bonus: choose tomorrow's theme"
+];
+
+const state = {
+  tasks: [],
+  done: new Set(),
+  voices: [],
+  currentMissionIndex: 0
+};
+
+function load() {
+  const todayKey = new Date().toDateString();
+  const saved = JSON.parse(localStorage.getItem("fq_state") || "{}");
+  if (saved.date !== todayKey) {
+    state.tasks = DEFAULT_TASKS;
+    state.done = new Set();
+    save();
+  } else {
+    state.tasks = saved.tasks || DEFAULT_TASKS;
+    state.done = new Set(saved.done || []);
+  }
+  renderTasks();
+  maybeShowPresent();
+}
+
+function save() {
+  localStorage.setItem("fq_state", JSON.stringify({
+    date: new Date().toDateString(),
+    tasks: state.tasks,
+    done: Array.from(state.done)
+  }));
+}
+
+function titleize(s) {
+  return s.replace(/_/g,' ').toLowerCase().replace(/(^|\s)\S/g, t => t.toUpperCase());
+}
+
+function renderTasks() {
+  const wrap = document.getElementById("tasks");
+  wrap.innerHTML = "";
+  state.tasks.forEach((t,i) => {
+    const div = document.createElement("div");
+    div.className = "task";
+    const cb = document.createElement("input");
+    cb.type = "checkbox";
+    cb.checked = state.done.has(t);
+    cb.addEventListener("change", () => {
+      if (cb.checked) state.done.add(t); else state.done.delete(t);
+      save();
+      maybeShowPresent();
+    });
+    const name = document.createElement("div");
+    name.className = "name";
+    name.textContent = titleize(t);
+    div.appendChild(cb);
+    div.appendChild(name);
+    wrap.appendChild(div);
+  });
+}
+
+function maybeShowPresent() {
+  const allDone = state.tasks.every(t => state.done.has(t));
+  document.getElementById("present").style.display = allDone ? "block" : "none";
+}
+
+async function speak(text) {
+  if (!("speechSynthesis" in window)) return alert("Speech not supported on this device.");
+  // Ensure voices loaded
+  const utter = new SpeechSynthesisUtterance(text);
+  speechSynthesis.speak(utter);
+}
+
+function nextMissionText() {
+  // Pick first incomplete task
+  const next = state.tasks.find(t => !state.done.has(t));
+  if (!next) return "All missions complete. Open the present!";
+  const friendly = titleize(next);
+  const prompts = [
+    `Mission time! Let's conquer ${friendly}.`,
+    `Next mission: ${friendly}.`,
+    `Calling all helpers: ${friendly}!`,
+    `Adventure awaits: ${friendly}.`,
+  ];
+  return prompts[Math.floor(Math.random()*prompts.length)];
+}
+
+async function startScan() {
+  if (!('BarcodeDetector' in window)) {
+    alert("BarcodeDetector is not supported in this browser. Use the checkboxes, or try Chrome.");
+    return;
+  }
+  const video = document.getElementById("video");
+  const wrap = document.getElementById("videoWrap");
+  wrap.style.display = "block";
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+    video.srcObject = stream;
+    const detector = new BarcodeDetector({ formats: ['qr_code'] });
+    const scan = async () => {
+      if (wrap.style.display === "none") return;
+      try {
+        const bitmaps = await createImageBitmap(video);
+        const codes = await detector.detect(bitmaps);
+        if (codes && codes.length) {
+          for (const c of codes) {
+            const raw = (c.rawValue || "").trim();
+            if (raw.startsWith("FAMILYQUEST:TASK:")) {
+              const token = raw.replace("FAMILYQUEST:TASK:","");
+              // mark task complete if exists
+              const id = token.toUpperCase();
+              if (state.tasks.includes(id)) {
+                state.done.add(id);
+                renderTasks();
+                save();
+                maybeShowPresent();
+                await speak(`${titleize(id)} found. Nice work!`);
+              } else {
+                await speak(`Scanned ${titleize(id)}. Not in today's missions.`);
+              }
+            }
+          }
+        }
+      } catch (e) {
+        // ignore frame errors
+      }
+      requestAnimationFrame(scan);
+    };
+    scan();
+  } catch (err) {
+    alert("Camera access denied or unavailable.");
+    wrap.style.display = "none";
+  }
+}
+
+function stopScan() {
+  const video = document.getElementById("video");
+  const wrap = document.getElementById("videoWrap");
+  wrap.style.display = "none";
+  if (video.srcObject) {
+    video.srcObject.getTracks().forEach(t => t.stop());
+    video.srcObject = null;
+  }
+}
+
+function randomReward() {
+  return REWARDS[Math.floor(Math.random()*REWARDS.length)];
+}
+
+document.getElementById("scanBtn").addEventListener("click", startScan);
+document.getElementById("stopScanBtn").addEventListener("click", stopScan);
+document.getElementById("speakBtn").addEventListener("click", () => speak(nextMissionText()));
+document.getElementById("resetBtn").addEventListener("click", () => {
+  if (confirm("Reset today's progress?")) {
+    state.done = new Set();
+    save();
+    renderTasks();
+    maybeShowPresent();
+  }
+});
+document.getElementById("gift").addEventListener("click", () => {
+  const r = randomReward();
+  const box = document.getElementById("reward");
+  box.style.display = "block";
+  box.textContent = r;
+});
+
+load();
+</script>
+</body>
+</html>
